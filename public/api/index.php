@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../src/Storage.php';
 require __DIR__ . '/../../src/Ai.php';
+require __DIR__ . '/../../src/SessionCleaner.php';
 
 $root = dirname(__DIR__, 2);
 $config = require $root . '/config.php';
@@ -225,6 +226,15 @@ switch ($action) {
         session_write_close();
         $text = $ai->reply((string)($b['speaker'] ?? ''), (string)($b['topic'] ?? ''), is_array($b['ctx'] ?? null) ? $b['ctx'] : [], (string)($b['message'] ?? ''));
         out(['ok' => true, 'text' => $text, 'source' => $text === null ? 'default' : 'ai']);
+
+    case 'cleanup-sessions':
+        $maxAge = (int)($_GET['maxAge'] ?? 86400);
+        if ($maxAge < 60 || $maxAge > 31536000) {
+            fail('maxAge must be 60 to 31536000 seconds', 400);
+        }
+        $cleaner = new SessionCleaner($root . '/data/sessions');
+        $result = $cleaner->cleanup($maxAge);
+        out(['ok' => true, 'cleaned' => $result['removed'], 'errors' => $result['errors']]);
 
     default:
         fail('Unknown action', 404);
