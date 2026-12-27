@@ -33,7 +33,5 @@
 #     notifempty
 # }
 
-# API ALTERNATIVE (if cron is unavailable)
-# Schedule a curl call instead:
-#   curl -s "https://yoursite.com/api/index.php?a=cleanup-sessions"
-# This can be done via external monitoring services or CI/CD pipelines
+# The application also runs PHP's native session garbage collection automatically
+# on approximately 1 out of every 100 requests, with a 24-hour lifetime.

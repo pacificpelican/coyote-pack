@@ -25,10 +25,9 @@ A lightweight, non-blocking session cleanup system for Coyote Pack that removes 
 ### Modified Files
 
 1. **[public/api/index.php](public/api/index.php)**
-   - Added `SessionCleaner` include
-   - New action: `cleanup-sessions` (GET endpoint)
-   - Query parameter: `maxAge` (optional, default 86400)
-   - Returns: `{ok: true, cleaned: N, errors: []}`
+   - Sets the PHP session garbage-collection lifetime to 24 hours
+   - Forces PHP session garbage collection on approximately 1 out of 100 requests
+   - Does not expose a public cleanup endpoint
 
 ## How to Use
 
@@ -37,11 +36,6 @@ A lightweight, non-blocking session cleanup system for Coyote Pack that removes 
 **Run manually:**
 ```bash
 php cleanup-sessions.php
-```
-
-**Run via API (e.g., from monitoring):**
-```bash
-curl "http://yoursite.com/api/index.php?a=cleanup-sessions"
 ```
 
 ### Automated (Recommended)
@@ -53,13 +47,13 @@ curl "http://yoursite.com/api/index.php?a=cleanup-sessions"
 
 ## Features
 
-✅ **Non-performance-impacting** - Lightweight glob/filemtime operations  
-✅ **Non-blocking** - Runs independently, doesn't interrupt sessions  
-✅ **Configurable** - Adjust age threshold per execution  
-✅ **Error-tolerant** - Reports issues without stopping  
-✅ **Secure** - Only deletes expired files, never active sessions  
-✅ **Logged** - Tracks removed count and errors  
-✅ **Flexible** - Works via CLI or HTTP API  
+✅ **Automatic fallback** - Approximately 1% of requests force native PHP GC
+✅ **Low overhead** - Expensive session scanning happens infrequently
+✅ **Configurable** - CLI age threshold remains adjustable per execution
+✅ **Error-tolerant** - CLI reports issues without stopping
+✅ **Secure** - Cleanup is not exposed as an unauthenticated API action
+✅ **Logged** - CLI tracks removed count and errors
+✅ **Flexible** - Works automatically or through CLI/cron
 
 ## Configuration
 
@@ -98,23 +92,14 @@ All files validated:
 
 Consider these enhancements for production:
 
-1. **Secure the API endpoint** - Add HTTP auth or restrict via `.htaccess`:
-   ```
-   <Files "index.php">
-       SetEnvIF QUERY_STRING "a=cleanup-sessions" RESTRICTED
-       Deny from all
-       Allow from 127.0.0.1
-   </Files>
-   ```
-
-2. **Monitor execution** - Set up log rotation and monitoring:
+1. **Monitor execution** - Set up log rotation and monitoring:
    ```bash
    logrotate -f /etc/logrotate.d/coyote-cleanup
    ```
 
-3. **Adjust schedule** - For high-traffic sites, run more frequently:
+2. **Adjust schedule** - For high-traffic sites, run more frequently:
    ```bash
    0 */6 * * * cd /path/to/coyote-pack && php cleanup-sessions.php 172800
    ```
 
-4. **Add metrics** - Log results to database for analytics on session retention
+3. **Add metrics** - Log results to database for analytics on session retention

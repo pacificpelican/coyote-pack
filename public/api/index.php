@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../src/Storage.php';
 require __DIR__ . '/../../src/Ai.php';
-require __DIR__ . '/../../src/SessionCleaner.php';
 
 $root = dirname(__DIR__, 2);
 $config = require $root . '/config.php';
@@ -28,11 +27,17 @@ if (!is_dir($sessDir)) {
 if (is_dir($sessDir) && is_writable($sessDir)) {
     session_save_path($sessDir);
 }
+if (ini_set('session.gc_maxlifetime', '86400') === false) {
+    error_log('Could not set the session garbage-collection lifetime');
+}
 session_set_cookie_params([
     'lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict',
     'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
 ]);
 session_start();
+if (mt_rand(1, 100) === 1 && session_gc() === false) {
+    error_log('Session garbage collection failed');
+}
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
 }
@@ -226,15 +231,6 @@ switch ($action) {
         session_write_close();
         $text = $ai->reply((string)($b['speaker'] ?? ''), (string)($b['topic'] ?? ''), is_array($b['ctx'] ?? null) ? $b['ctx'] : [], (string)($b['message'] ?? ''));
         out(['ok' => true, 'text' => $text, 'source' => $text === null ? 'default' : 'ai']);
-
-    case 'cleanup-sessions':
-        $maxAge = (int)($_GET['maxAge'] ?? 86400);
-        if ($maxAge < 60 || $maxAge > 31536000) {
-            fail('maxAge must be 60 to 31536000 seconds', 400);
-        }
-        $cleaner = new SessionCleaner($root . '/data/sessions');
-        $result = $cleaner->cleanup($maxAge);
-        out(['ok' => true, 'cleaned' => $result['removed'], 'errors' => $result['errors']]);
 
     default:
         fail('Unknown action', 404);
